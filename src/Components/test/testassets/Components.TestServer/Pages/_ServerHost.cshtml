@@ -54,15 +54,6 @@
     <script src="_framework/blazor.server.js" autostart="false"></script>
     <script>
         const query = new URLSearchParams(location.search);
-        if (query.has('accelerateAuthenticationRefresh')) {
-            const setTimeout = window.setTimeout;
-            window.setTimeout = (handler, timeout, ...args) =>
-                setTimeout(
-                    handler,
-                    timeout >= 34 * 60 * 1000 && timeout <= 35 * 60 * 1000 ? 1000 : timeout,
-                    ...args);
-        }
-
         myJsRootComponentInitializers.captureRendererInterop(Blazor);
         Blazor.start({
             configureSignalR: builder => {
