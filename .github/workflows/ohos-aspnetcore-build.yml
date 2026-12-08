@@ -1,0 +1,113 @@
+name: ohos-aspnetcore-build
+
+# Repo-local OpenHarmony build gate. The shipping R2R overlay and ELF signing
+# remain in sdk-ohos/eng/ohos-install/build/build-ohos-all.sh; this workflow
+# proves that the ASP.NET Core shared framework can be restored and built for
+# openharmony-<arch> from this repository with a local runtime feed.
+#
+# Manual dispatch on purpose: the runtime feed and the pinned Arcade bootstrap
+# are environment inputs. Arcade's tools.sh rejects the OpenHarmony host
+# ("Unsupported OS harmonyos detected!"), so this build runs on Linux exactly
+# like the sdk-ohos full build; the device workflow runs on the OpenHarmony host.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "aspnetcore-ohos ref to build"
+        required: true
+        default: "release/ohos-11.0.2"
+      tools_ref:
+        description: "ref that carries eng/ohos (usually feature/openharmony)"
+        required: true
+        default: "feature/openharmony"
+      runtime_release_tag:
+        description: "runtime-ohos release tag for the feed"
+        required: true
+        default: "v11.0.2-openharmony"
+      runtime_version:
+        description: "runtime/ref pack version"
+        required: true
+        default: "11.0.1"
+      arch:
+        description: "target architecture"
+        type: choice
+        options: ["arm64", "x64"]
+        default: "arm64"
+      dotnet_version:
+        description: "SDK version to install (must match the ref's global.json)"
+        required: true
+        default: "11.0.100"
+      github_proxy:
+        description: "GitHub release proxy prefix for the runtime feed (empty = github.com)"
+        required: false
+        default: "https://ghfast.top/"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      GITHUB_PROXY: ${{ inputs.github_proxy }}
+    steps:
+      - name: Check out the build ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          path: build
+          persist-credentials: false
+
+      - name: Check out the eng/ohos helpers
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tools_ref }}
+          path: tools
+          persist-credentials: false
+
+      - name: Install the OpenHarmony build helpers
+        run: |
+          set -euo pipefail
+          cp -a tools/eng/ohos build/eng/ohos
+
+      - name: Install the pinned SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ inputs.dotnet_version }}
+
+      - name: Show the SDK
+        run: dotnet --info
+
+      - name: Prepare the OpenHarmony runtime feed
+        working-directory: build
+        run: |
+          set -euo pipefail
+          ./eng/ohos/prepare-runtime-feed.sh \
+            --release-tag "${{ inputs.runtime_release_tag }}" \
+            --runtime-version "${{ inputs.runtime_version }}" \
+            --rid "openharmony-${{ inputs.arch }}" \
+            --out "$RUNNER_TEMP/ohos-runtime-feed"
+
+      - name: Build the ASP.NET Core shared framework
+        working-directory: build
+        run: |
+          set -euo pipefail
+          ./eng/ohos/build-openharmony.sh \
+            --arch "${{ inputs.arch }}" \
+            --runtime-version "${{ inputs.runtime_version }}" \
+            --runtime-feed "$RUNNER_TEMP/ohos-runtime-feed" \
+            --no-download
+
+      - name: Upload the shipping artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aspnetcore-openharmony-${{ inputs.arch }}-${{ inputs.runtime_version }}
+          path: |
+            build/artifacts/packages/Release/Shipping/Microsoft.AspNetCore.App.Runtime.openharmony-*
+            build/artifacts/packages/Release/Shipping/aspnetcore-runtime-*-openharmony-*.tar.gz
+            build/artifacts/log/**
+          if-no-files-found: warn
