@@ -138,13 +138,23 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # The SignalR/clients toolchain now requires Node ^22.22.2
+          # (@npmcli/fs, cacache, undici); Node 20 logs EBADENGINE warnings.
+          node-version: 22
 
       - name: Install workspace dependencies
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
         run: |
           # npm workspaces live at the repo root; installing there provides the
           # hoisted @types/jasmine from the FunctionalTests workspace that
           # tsconfig.base.json requires.
+          #
+          # The checked-in lockfile resolves tarballs through the dnceng public
+          # npm mirror, which now rejects anonymous installs (E401). The mirror
+          # is a passthrough of npmjs, so rewrite the host for this CI-only
+          # install; the integrity hashes stay valid.
+          sed -i 's#https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public-npm/npm/registry/#https://registry.npmjs.org/#g' package-lock.json
           npm install --no-audit --no-fund
 
       - name: Build TS clients
