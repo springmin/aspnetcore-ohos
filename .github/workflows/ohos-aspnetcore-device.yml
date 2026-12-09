@@ -38,6 +38,10 @@ on:
         description: "Local NativeAOT pack feed (for mode=aot)"
         required: false
         default: ""
+      aot_static_openssl_dir:
+        description: "Direct NativeAOT crypto archive + libssl.a/libcrypto.a (for mode=aot)"
+        required: false
+        default: "/storage/Users/currentUser/ohos-aot-static-openssl-11.0.1"
       dotnet_root:
         description: "Installed .NET root for the device gate"
         required: false
@@ -120,6 +124,7 @@ jobs:
           SIGN_ARGS: ${{ inputs.sign_args }}
           OHOS_ENC_PWD: ${{ secrets.OHOS_ENC_PWD }}
           AOT_PACKS_FEED: ${{ inputs.aot_packs_feed }}
+          AOT_STATIC_OPENSSL_DIR: ${{ inputs.aot_static_openssl_dir }}
           BUNDLE: demo.example.com
           SHELL_ABC: ${{ github.workspace }}/ohos-workload/dist/ets/modules.abc
         run: |
