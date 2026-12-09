@@ -59,16 +59,20 @@ jobs:
           git clone --no-hardlinks --local "$WORKLOAD_SOURCE" "$GITHUB_WORKSPACE/ohos-workload"
 
       - name: Fetch MsQuic for HTTP/3
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag=msquic-ohos-2.6.4
           sha=d0eca6f0b8b69d1002529ff573ecdd239ec9c75217cdda9aad58e8f9a8abd92a
           mkdir -p "$RUNNER_TEMP/msquic"
-          curl -fL --retry 3 --connect-timeout 20 \
-            -o "$RUNNER_TEMP/msquic/libmsquic.so" \
-            "https://github.com/springmin/sdk-ohos/releases/download/$tag/libmsquic.so.2.6.4"
-          echo "$sha  $RUNNER_TEMP/msquic/libmsquic.so" | sha256sum -c -
-          echo "MSQUIC_LIB=$RUNNER_TEMP/msquic/libmsquic.so" >> "$GITHUB_ENV"
+          # The OHOS host cannot reliably reach github.com over curl; use the
+          # authenticated gh client so the release asset comes from the API.
+          GH=/storage/Users/currentUser/.harmonybrew/bin/gh
+          "$GH" release download "$tag" -R springmin/sdk-ohos \
+            -p libmsquic.so.2.6.4 -D "$RUNNER_TEMP/msquic" --clobber
+          echo "$sha  $RUNNER_TEMP/msquic/libmsquic.so.2.6.4" | sha256sum -c -
+          echo "MSQUIC_LIB=$RUNNER_TEMP/msquic/libmsquic.so.2.6.4" >> "$GITHUB_ENV"
 
       - name: Resolve hdc and device
         env:
@@ -105,15 +109,16 @@ jobs:
           AOT_PACKS_FEED: ${{ inputs.aot_packs_feed }}
         run: |
           set -euo pipefail
+          # The self-hosted runner's default .NET is the GA 11.0.100 install;
+          # the device gate must exercise the 11.0.102 workload candidate.
+          export DOTNET_ROOT=/storage/Users/currentUser/dotnet-11.0.102
+          export PATH="$DOTNET_ROOT:$PATH"
+          export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
           sh ohos-workload/test/hello-web/run-device.sh \
             --mode "${{ inputs.mode }}" \
             --device "${DEVICE}" \
             --expect-quic
 
-      - name: Upload the device log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: hello-web-device-${{ inputs.mode }}-${{ inputs.sign_mode }}
-          path: ohos-workload/test/hello-web/out/**
-          if-no-files-found: warn
+      # No actions/upload-artifact here: its bundled node is a glibc build
+      # that cannot execute on the OpenHarmony host. The step output and the
+      # script's out/ directory are the evidence.
