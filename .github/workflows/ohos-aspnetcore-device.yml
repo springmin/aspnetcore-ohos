@@ -1,0 +1,119 @@
+name: ohos-aspnetcore-device
+
+# Device E2E for the ASP.NET Core runtime pack: build, sign, install and start
+# a Kestrel HAP, then curl the loopback-forwarded /health endpoint. Runs on the
+# self-hosted OpenHarmony host with a connected device.
+#
+# This job consumes the installed OpenHarmony workload (the hello-web test app
+# targets net11.0-openharmony26.0). Use ohos-aspnetcore-build.yml to rebuild the
+# pack; this job is the product/device gate.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Runtime mode"
+        type: choice
+        options: ["jit", "aot"]
+        default: "jit"
+      sign_mode:
+        description: "HAP signing material"
+        type: choice
+        options: ["device", "huawei", "release"]
+        # The OHOS host device rejects the SDK test certificate/profile
+        # (fail to verify pkcs7); use the DevEco auto-signing material.
+        default: "huawei"
+      sign_args:
+        description: "Extra sign-for-device.sh args (e.g. the DevEco config dir)"
+        required: false
+        default: "/storage/Users/currentUser/.ohos/config"
+      device:
+        description: "hdc target (empty = first target)"
+        required: false
+        default: ""
+      workload_source:
+        description: "Local ohos-workload checkout on the runner"
+        required: false
+        default: "/storage/Users/currentUser/Sources/ohos-workload"
+      aot_packs_feed:
+        description: "Local NativeAOT pack feed (for mode=aot)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  hello-web:
+    runs-on: [self-hosted, openharmony, ohos-arm64]
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - name: Check out ohos-workload
+        env:
+          WORKLOAD_SOURCE: ${{ inputs.workload_source }}
+        run: |
+          set -eux
+          rm -rf "$GITHUB_WORKSPACE/ohos-workload"
+          git clone --no-hardlinks --local "$WORKLOAD_SOURCE" "$GITHUB_WORKSPACE/ohos-workload"
+
+      - name: Fetch MsQuic for HTTP/3
+        run: |
+          set -euo pipefail
+          tag=msquic-ohos-2.6.4
+          sha=d0eca6f0b8b69d1002529ff573ecdd239ec9c75217cdda9aad58e8f9a8abd92a
+          mkdir -p "$RUNNER_TEMP/msquic"
+          curl -fL --retry 3 --connect-timeout 20 \
+            -o "$RUNNER_TEMP/msquic/libmsquic.so" \
+            "https://github.com/springmin/sdk-ohos/releases/download/$tag/libmsquic.so.2.6.4"
+          echo "$sha  $RUNNER_TEMP/msquic/libmsquic.so" | sha256sum -c -
+          echo "MSQUIC_LIB=$RUNNER_TEMP/msquic/libmsquic.so" >> "$GITHUB_ENV"
+
+      - name: Resolve hdc and device
+        env:
+          OHOS_HDC: ${{ secrets.OHOS_HDC }}
+          OHOS_UDID: ${{ secrets.OHOS_UDID }}
+          INPUT_DEVICE: ${{ inputs.device }}
+        run: |
+          set -eu
+          HDC="${OHOS_HDC:-}"
+          if [ -z "$HDC" ] || [ ! -x "$HDC" ]; then
+            HDC="$(command -v hdc 2>/dev/null || true)"
+          fi
+          if [ -z "$HDC" ] || [ ! -x "$HDC" ]; then
+            HDC="$(find /storage/Users/currentUser/.harmonybrew/Cellar/ohos-sdk-toolchains -type f -name hdc 2>/dev/null | head -1)"
+          fi
+          [ -n "$HDC" ] && [ -x "$HDC" ] || { echo "::error::hdc not found"; exit 1; }
+
+          DEVICE="${INPUT_DEVICE:-${OHOS_UDID:-}}"
+          if [ -z "$DEVICE" ]; then
+            DEVICE="$("$HDC" list targets 2>/dev/null | tr -d '\r' | head -1)"
+          fi
+          [ -n "$DEVICE" ] || { echo "::error::no OpenHarmony device found"; exit 1; }
+
+          {
+            echo "HDC=$HDC"
+            echo "DEVICE=$DEVICE"
+          } >> "$GITHUB_ENV"
+
+      - name: Run the Kestrel HAP
+        env:
+          SIGN_MODE: ${{ inputs.sign_mode }}
+          SIGN_ARGS: ${{ inputs.sign_args }}
+          OHOS_ENC_PWD: ${{ secrets.OHOS_ENC_PWD }}
+          AOT_PACKS_FEED: ${{ inputs.aot_packs_feed }}
+        run: |
+          set -euo pipefail
+          sh ohos-workload/test/hello-web/run-device.sh \
+            --mode "${{ inputs.mode }}" \
+            --device "${DEVICE}" \
+            --expect-quic
+
+      - name: Upload the device log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hello-web-device-${{ inputs.mode }}-${{ inputs.sign_mode }}
+          path: ohos-workload/test/hello-web/out/**
+          if-no-files-found: warn
