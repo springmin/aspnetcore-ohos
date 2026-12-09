@@ -38,6 +38,10 @@ on:
         description: "Local NativeAOT pack feed (for mode=aot)"
         required: false
         default: ""
+      dotnet_root:
+        description: "Installed .NET root for the device gate"
+        required: false
+        default: "/storage/Users/currentUser/dotnet-11.0.101"
 
 permissions:
   contents: read
@@ -120,9 +124,9 @@ jobs:
           SHELL_ABC: ${{ github.workspace }}/ohos-workload/dist/ets/modules.abc
         run: |
           set -euo pipefail
-          # The self-hosted runner's default .NET is the GA 11.0.100 install;
-          # the device gate must exercise the 11.0.102 workload candidate.
-          export DOTNET_ROOT=/storage/Users/currentUser/dotnet-11.0.102
+          # Exercise the release's installed workload root, not the runner's
+          # default 11.0.100 install.
+          export DOTNET_ROOT="${{ inputs.dotnet_root }}"
           export PATH="$DOTNET_ROOT:$PATH"
           export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
           sh ohos-workload/test/hello-web/run-device.sh \
