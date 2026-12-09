@@ -74,6 +74,15 @@ jobs:
           echo "$sha  $RUNNER_TEMP/msquic/libmsquic.so.2.6.4" | sha256sum -c -
           echo "MSQUIC_LIB=$RUNNER_TEMP/msquic/libmsquic.so.2.6.4" >> "$GITHUB_ENV"
 
+      - name: Build the ArkTS shell for the demo bundle
+        run: |
+          set -eux
+          cd ohos-workload
+          # The DevEco profile on this host is bound to demo.example.com; the
+          # bundled shell targets mauidemo.dotnet.springmin.com and the HAP
+          # target rejects the mismatch.
+          ARKTS_SHELL_BUNDLE_NAME=demo.example.com sh scripts/build-arkts-shell.sh
+
       - name: Resolve hdc and device
         env:
           OHOS_HDC: ${{ secrets.OHOS_HDC }}
@@ -107,6 +116,8 @@ jobs:
           SIGN_ARGS: ${{ inputs.sign_args }}
           OHOS_ENC_PWD: ${{ secrets.OHOS_ENC_PWD }}
           AOT_PACKS_FEED: ${{ inputs.aot_packs_feed }}
+          BUNDLE: demo.example.com
+          SHELL_ABC: ${{ github.workspace }}/ohos-workload/dist/ets/modules.abc
         run: |
           set -euo pipefail
           # The self-hosted runner's default .NET is the GA 11.0.100 install;
