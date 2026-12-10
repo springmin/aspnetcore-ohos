@@ -118,6 +118,15 @@ jobs:
             echo "DEVICE=$DEVICE"
           } >> "$GITHUB_ENV"
 
+      - name: Wake the device
+        run: |
+          set -eu
+          # A locked screen makes `aa start` fail with 10106102. Best-effort
+          # wake + swipe; a PIN-protected device still needs a manual unlock.
+          "$HDC" shell "power-shell wakeup" >/dev/null 2>&1 || true
+          "$HDC" shell "uitest uiInput dircFling up 3000 200" >/dev/null 2>&1 || true
+          "$HDC" shell "uitest uiInput keyEvent Home" >/dev/null 2>&1 || true
+
       - name: Run the Kestrel HAP
         env:
           SIGN_MODE: ${{ inputs.sign_mode }}
