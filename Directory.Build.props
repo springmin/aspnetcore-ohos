@@ -100,8 +100,9 @@
   <Import Project="eng\Common.props" />
 
   <!--
-    openharmony is not a NativeAOT target in this repo. The vendored NativeAotSupported.props
-    (imported by src/Tools) rejects only browser/haiku/illumos/netbsd/solaris, so the bundled tools
+    openharmony is not a NativeAOT target in this repo. Arcade #17723 now rejects
+    openharmony via TargetOS, but this cross build uses TargetOS=linux, so keep the
+    OSName/RID guard as the effective check. The bundled tools
     (dotnet-dev-certs/user-jwts/user-secrets/aspnetcoretools) and the E2E AOT harnesses would set
     RuntimeIdentifier=openharmony-* and fail the AOT restore/link. No '== ''' guard here, so this
     also wins under src/Tools, which imports the vendored file first.
