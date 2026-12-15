@@ -1,5 +1,11 @@
 # aspnetcore 交叉编译 HarmonyOS (ohos) 执行计划
 
+> **Historical (2026-08-18).** This log uses the old `linux-ohos` RID and a
+> local HTTP asset server. The current RID is `openharmony-arm64`, the shipped
+> 11.0.1 pack is ReadyToRun, and the reproducible build/test/release steps are
+> in `2026-12-07-ohos-aspnetcore-completion.md` and `eng/ohos/README.md`.
+> Keep this file for the problem history; do not follow its commands verbatim.
+
 **日期:** 2026-08-18
 **分支:** main (fork: springmin/aspnetcore-ohos, 基线 commit 32a138c92c)
 **目标:** 仿 dotnet/runtime 的 `linux-ohos` 交叉编译路线（`docs/plans/2026-08-13-ohos-cross-compile.md`），构建出 `Microsoft.AspNetCore.App.Runtime.linux-ohos-arm64` 包 + `dotnet-aspnetcore-runtime-linux-ohos-arm64.tar.gz`。
