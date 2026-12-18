@@ -7,7 +7,7 @@
 
 ## OVERVIEW
 
-`aspnetcore-ohos`: fork of upstream `dotnet/aspnetcore` carrying the OpenHarmony port. The source adaptation is upstreamed: dotnet/aspnetcore **#69952** added `openharmony-x64`/`openharmony-arm64` to `SupportedRuntimeIdentifiers`, the explicit runtime/crossgen2 package lists, and the bundled-tool RIDs, and set repo-side `NativeAotSupported=false` for OpenHarmony (keyed on the target OS/RID); E2E AOT assets skip `PublishAot`. The 11.0.1 OpenHarmony ASP.NET Core runtime pack is shipped through the `springmin/runtime-ohos` + `springmin/aspnetcore-ohos` releases and the OpenHarmony workload.
+`aspnetcore-ohos`: fork of upstream `dotnet/aspnetcore` carrying the OpenHarmony port. The source adaptation is upstreamed: dotnet/aspnetcore **#69952** added `openharmony-x64`/`openharmony-arm64` to `SupportedRuntimeIdentifiers`, the explicit runtime/crossgen2 package lists, and the bundled-tool RIDs, and originally set repo-side `NativeAotSupported=false` for OpenHarmony (keyed on the target OS/RID). This fork removes that local override now that OpenHarmony NativeAOT packs exist; the vendored Arcade `NativeAotSupported.props` still carries the upstream entry until the final Arcade removal. The 11.0.1 OpenHarmony ASP.NET Core runtime pack is shipped through the `springmin/runtime-ohos` + `springmin/aspnetcore-ohos` releases and the OpenHarmony workload.
 
 `feature/openharmony` tracks upstream main and is now **12.0-alpha**; `release/ohos-11.0.1` is the product line. The fork carries no OpenHarmony-only product code on the current release; see `docs/plans/2026-12-07-ohos-aspnetcore-completion.md`. Kestrel is fully managed; the only native dependency of note is `libmsquic` for HTTP/3, which the OpenHarmony runtime pack does not ship.
 
