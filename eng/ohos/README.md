@@ -44,8 +44,8 @@ The script pre-places the runtime tarball under
 `PortableRuntimeIdentifierGraph.json` as a global property (so
 `Sfx.Common.targets` cannot replace it with the NuGet graph), and builds
 `src/Framework/App.Runtime/src/aspnetcore-runtime.proj` for
-`openharmony-<arch>` with `PublishReadyToRun=false` and
-`NativeAotSupported=false`. The output is under
+`openharmony-<arch>` with `PublishReadyToRun=false`. NativeAOT support follows the
+vendored `NativeAotSupported.props` and the runtime feed packs. The output is under
 `artifacts/packages/<config>/Shipping/`.
 
 Use `--dry-run` to verify the SDK/feed/command resolution without building.

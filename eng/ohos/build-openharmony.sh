@@ -135,7 +135,6 @@ ARGS=(
     "-p:RestoreAdditionalProjectSources=$(cd "$FEED" && pwd)"
     "-p:MicrosoftNETCoreAppRefVersion=$RUNTIME_VERSION"
     "-p:PublishReadyToRun=false"
-    "-p:NativeAotSupported=false"
 )
 if [ "$RESTORE" = 1 ]; then
     ARGS+=(--restore)
