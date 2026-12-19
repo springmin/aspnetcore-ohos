@@ -84,7 +84,8 @@ pack and do not need the tarball.
   has no ASP.NET Core PGO mibc, so startup/perf tuning is left for a later
   line.
 - **NativeAOT.** `PublishAot` for user apps uses the runtime ILCompiler pack;
-  repo-side tools/E2E AOT remain disabled (`NativeAotSupported=false`).
+  repo-side tools/E2E AOT are enabled now that the OpenHarmony NativeAOT gate
+  is removed (`NativeAotSupported=true`).
 
 ## Verification
 
