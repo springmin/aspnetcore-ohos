@@ -130,6 +130,10 @@ ARGS=(
     --arch "$ARCH"
     -c "$CONFIG"
     --no-build-nodejs
+    # 12.0 moved the bundled web assets to the SDK static-web-assets manifest; the
+    # runtime-pack-only build has no NodeJS pipeline, so exclude components web assets
+    # (matches sdk-ohos eng/ohos-install/build/build-ohos-all.sh stage3).
+    "-p:IncludeComponentsWebAssets=false"
     --projects "$ROOT/src/Framework/App.Runtime/src/aspnetcore-runtime.proj"
     "-p:RuntimeIdentifierGraphPath=$RID_GRAPH"
     "-p:RestoreAdditionalProjectSources=$(cd "$FEED" && pwd)"
