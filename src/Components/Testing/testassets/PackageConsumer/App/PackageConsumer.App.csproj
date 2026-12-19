@@ -26,10 +26,4 @@
                       PrivateAssets="all" />
   </ItemGroup>
 
-  <Target Name="_EnsurePackageConsumerAssets" BeforeTargets="ResolvePackageAssets">
-    <Error Condition="!Exists('$(ProjectAssetsFile)')"
-           Text="PackageConsumer project assets file was not restored: $(ProjectAssetsFile)" />
-    <Exec Command="true" />
-  </Target>
-
 </Project>
