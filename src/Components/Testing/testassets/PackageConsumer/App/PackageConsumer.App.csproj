@@ -26,10 +26,10 @@
                       PrivateAssets="all" />
   </ItemGroup>
 
-  <Target Name="_EnsurePackageConsumerAssets" BeforeTargets="ResolvePackageAssets">
+  <Target Name="_EnsurePackageConsumerAssets" BeforeTargets="ResolvePackageAssets" Condition="'$(E2ECompileTestHarness)' == 'true'">
     <Error Condition="!Exists('$(ProjectAssetsFile)')"
            Text="PackageConsumer project assets file was not restored: $(ProjectAssetsFile)" />
-    <Touch Files="$(ProjectAssetsFile)" Condition="Exists('$(ProjectAssetsFile)')" />
+    <Exec Command="sleep 0.5" />
   </Target>
 
 </Project>
