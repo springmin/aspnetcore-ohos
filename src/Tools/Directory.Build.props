@@ -2,12 +2,17 @@
   <PropertyGroup>
     <ToolSharedSourceRoot>$(MSBuildThisFileDirectory)Shared\</ToolSharedSourceRoot>
     <Nullable>disable</Nullable>
-    <!-- OpenHarmony tools are currently produced for the supported arm64 target only;
-         openharmony-x64 framework/RID support remains tracked but has no toolchain pack yet. -->
-    <BundledToolTargetRuntimeIdentifiers>linux-x64;linux-arm;linux-arm64;linux-musl-x64;linux-musl-arm;linux-musl-arm64;win-x64;win-x86;win-arm64;osx-x64;osx-arm64;openharmony-arm64</BundledToolTargetRuntimeIdentifiers>
+    <BundledToolTargetRuntimeIdentifiers>linux-x64;linux-arm;linux-arm64;linux-musl-x64;linux-musl-arm;linux-musl-arm64;win-x64;win-x86;win-arm64;osx-x64;osx-arm64</BundledToolTargetRuntimeIdentifiers>
   </PropertyGroup>
 
   <Import Project="$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildThisFileDirectory)..\, Directory.Build.props))\Directory.Build.props" />
   <Import Project="$(RepositoryEngineeringDir)common\native\NativeAotSupported.props" />
+
+  <PropertyGroup Condition="'$(TargetOS)' == 'openharmony' or '$(TargetRuntimeIdentifier)' == 'openharmony-arm64' or '$(RuntimeIdentifier)' == 'openharmony-arm64'">
+    <!-- OpenHarmony tools are currently produced for the supported arm64 target only;
+         only include the RID when building for OpenHarmony so ordinary host restores
+         do not try to resolve fork-only runtime packs from upstream feeds. -->
+    <BundledToolTargetRuntimeIdentifiers>$(BundledToolTargetRuntimeIdentifiers);openharmony-arm64</BundledToolTargetRuntimeIdentifiers>
+  </PropertyGroup>
 
 </Project>
