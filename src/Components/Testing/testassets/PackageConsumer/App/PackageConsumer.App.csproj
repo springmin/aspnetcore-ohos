@@ -26,4 +26,9 @@
                       PrivateAssets="all" />
   </ItemGroup>
 
+  <Target Name="_DiagPackageConsumerAssets" BeforeTargets="ResolvePackageAssets">
+    <Message Importance="high" Text="DIAGPkgConsumer TF=$(TargetFramework) RID=$(RuntimeIdentifier) RIDs=$(RuntimeIdentifiers) Assets=$(ProjectAssetsFile) Cache=$(ProjectAssetsCacheFile) E2E=$(E2ECompileTestHarness) PKGPath=$(RestorePackagesPath)" />
+    <Exec Command="python3 -c &quot;import json,os; p=r'$(ProjectAssetsFile)'; print('DIAG_ASSETS', os.path.exists(p), list(json.load(open(p)).get('targets',{}).keys()) if os.path.exists(p) else 'missing')&quot;" />
+  </Target>
+
 </Project>
