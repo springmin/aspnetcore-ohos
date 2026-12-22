@@ -20,7 +20,10 @@ its build flags and RID names are superseded by this document.
 > app-local `msquic-ohos` `libmsquic` (runtime pack still does not ship it). 12.0 dev
 > `aspnetcore-runtime` shared framework, bundled tools AOT, NativeAOT test app and
 > PackageConsumer (117 tests) passed via the standard product pipeline
-> (`sdk-ohos` run `50494228448` SUCCESS); official 12.0 runtime/SDK/workload assets, shipping
+> (`sdk-ohos` run `50494228448` SUCCESS; refreshed r8/1.0.22 standard full build run
+> `50960686167` SUCCESS with SDK tarball SHA-256
+> `ce5187c5a856c575c7cba46e80596113b33d584c6d38057a3001f3ba03e370b6`, 4,650 entries, OpenSSL
+> 3.5.10 shared crypto shim); official 12.0 runtime/SDK/workload assets, shipping
 > R2R/sign/publish, final 12.0 `hello-web` JIT+AOT/SignalR gates, and docs/checklist sync remain
 > open. The comment in §7 claiming createdump is always available conflicts with the current
 > runtime platform-limitation record (sandbox ptrace/createdump); revalidate before relying on
