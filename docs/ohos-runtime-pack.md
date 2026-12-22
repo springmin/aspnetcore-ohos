@@ -1,9 +1,12 @@
 # Consuming the OpenHarmony ASP.NET Core runtime pack
 
 The OpenHarmony shared framework is shipped as
-`Microsoft.AspNetCore.App.Runtime.openharmony-arm64` (currently 11.0.1) plus the
-matching runtime tarball. It is not published to nuget.org; consume it from the
-fork release or the OpenHarmony workload feed.
+`Microsoft.AspNetCore.App.Runtime.openharmony-arm64`; the current released pack is
+**11.0.1** plus the matching runtime tarball. It is not published to nuget.org; consume it from
+the fork release or the OpenHarmony workload feed. **Status 2026-12-22:** 11.0.2 source/branches
+are prepared but the release is blocked on official upstream 11.0.2 runtime/aspnetcore packs
+(expected 2027-01-12); 12.0 shared framework dev/pre-release builds exist in the standard
+pipeline but official 12.0 assets/R2R signing/publication and final device gates are pending.
 
 ## Release assets
 
@@ -67,25 +70,39 @@ OpenHarmony `dotnet` root at your own risk and verify `dotnet --info` reports
 RID `openharmony-arm64` and both frameworks. HAP apps normally use the workload
 pack and do not need the tarball.
 
-## Known limitations (11.0.1)
+## Known limitations / current state (updated 2026-12-22)
 
 - **arm64 only.** `openharmony-x64` is in the build RID list for future/emulator
-  work but no x64 pack is published; `openharmony-arm` (32-bit) is intentionally
-  out of scope.
-- **HTTP/3 is unavailable.** The runtime pack has no `libmsquic.so`; Kestrel
-  serves HTTP/1.1 and HTTP/2. `hello-web` reports `quic=false`/`http3=false`.
-- **Invariant globalization unless ICU is present.** The HAP host probes
-  `libicuuc.so`, sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` if missing, and
-  honors `DOTNET_OHOS_ICU=0|1`. Localized apps need ICU shipped in the runtime
-  line; direct apphost launches need the same switch or environment variable.
-- **ReadyToRun.** The shipped pack is R2R (the full build overlays crossgen2
+  work but no x64 pack is published or validated; `openharmony-arm` (32-bit) is intentionally
+  out of scope. API 22 phone validation covers the API 20–22 band compatibility (not a replacement
+  for physical API 20/23 release gates); API 26 device validation is green.
+- **HTTP/3 requires app-local `libmsquic`.** The runtime pack does not ship
+  `libmsquic.so`; apps that need HTTP/3 stage `msquic-ohos` `libmsquic` via
+  `-p:MsQuicLibrary=<path>` and the device round was verified with `curl --http3-only`
+  (JIT + AOT). Without it Kestrel serves HTTP/1.1/HTTP/2.
+- **ICU/globalization is supported with bundled assets.** Runtime ICU loader +
+  workload Sdk pack ICU staging (API 11–22 -> ICU 72.1 / `OpenHarmony-v6.0.0.1-Release`;
+  API >=23 -> ICU 74.2 / `OpenHarmony-v6.1-Release`) and TZDIR bundle (`OpenHarmonyTzDataDir`
+  -> `tzdata.zip` -> `filesDir/tzdata` + `TZDIR`) are validated on API 26 real device and
+  API 20/23/26 containers (API 22 ICU 72.1 probe passed). Missing ICU data/invariant is only an
+  explicit fallback (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`); the SDK wrapper `dotnet-ohos`
+  selects the API-band ICU profile.
+- **ReadyToRun.** The released 11.0.1 pack is R2R (the full build overlays crossgen2
   output). The repo-local `build-openharmony.sh` produces IL-only output; the
   R2R overlay and ELF signing are release-pipeline steps. The overlay currently
   has no ASP.NET Core PGO mibc, so startup/perf tuning is left for a later
-  line.
+  line. 12.0 dev builds are green but official 12.0 R2R/sign/publish is pending.
 - **NativeAOT.** `PublishAot` for user apps uses the runtime ILCompiler pack;
-  repo-side tools/E2E AOT are enabled now that the OpenHarmony NativeAOT gate
-  is removed (`NativeAotSupported=true`).
+  active `feature/openharmony` has removed the repo-side `NativeAotSupported=false`/Arcade
+  deny override and the gate-guard passes. Frozen 11.0.2 branches keep the override until the
+  post-official-packs backport.
+- **Diagnostics/createdump.** The historical 2026-12-08 createdump success record must be
+  revalidated against current device sandbox ptrace/createdump limitations; do not promise
+  on-device dumps until that reconciliation is recorded.
+- **11.0.2 / 12.0 release status.** 11.0.2 waits official 11.0.2 packs (expected 2027-01-12);
+  12.0 dev/pre-release shared framework/tools/PackageConsumer validation passed via the
+  standard pipeline, but official 12.0 assets, shipping signing/publication, final device
+  JIT+AOT/SignalR gates, and the platform TFM/KFR decision remain open.
 
 ## Verification
 

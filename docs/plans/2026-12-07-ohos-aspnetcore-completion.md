@@ -1,6 +1,10 @@
 # OpenHarmony ASP.NET Core port — completion status and runbook
 
 **Date:** 2026-12-07
+**Updated:** 2026-12-22 (stale statements about `NativeAotSupported=false`, invariant-only
+globalization, HTTP/3, and 12.0 availability reconciled below; 11.0.2 still waits official
+packs expected 2027-01-12; 12.0 dev chain is green but official 12.0 assets/R2R/sign/publish and
+final device gates are still pending)
 **Branch audited:** `feature/openharmony` @ `c59101770f` (upstream main merge, 2026-11-19)
 **Product line:** `release/ohos-11.0.1` @ `8fe9879866` (ASP.NET Core 11.0.1 servicing)
 **Scope:** what is already done, what remains, and the reproducible build/test/release steps.
@@ -8,6 +12,19 @@
 This document is the current status record. The older
 `2026-08-18-ohos-cross-compile.md` is a historical `linux-ohos` cross-compile log;
 its build flags and RID names are superseded by this document.
+
+> **2026-12-22 status snapshot:** Active `feature/openharmony` has removed the repo-side
+> `NativeAotSupported=false` override and the vendored Arcade OpenHarmony deny entry, with
+> `ohos-nativeaot-gate-guard.yml` passing (`50503861599`). ICU loader + workload ICU asset
+> staging/TZDIR support replaced the old invariant-only path; HTTP/3 works on device with
+> app-local `msquic-ohos` `libmsquic` (runtime pack still does not ship it). 12.0 dev
+> `aspnetcore-runtime` shared framework, bundled tools AOT, NativeAOT test app and
+> PackageConsumer (117 tests) passed via the standard product pipeline
+> (`sdk-ohos` run `50494228448` SUCCESS); official 12.0 runtime/SDK/workload assets, shipping
+> R2R/sign/publish, final 12.0 `hello-web` JIT+AOT/SignalR gates, and docs/checklist sync remain
+> open. The comment in §7 claiming createdump is always available conflicts with the current
+> runtime platform-limitation record (sandbox ptrace/createdump); revalidate before relying on
+> it.
 
 ## 1. Bottom line
 
@@ -205,13 +222,16 @@ automation**, not another product source port.
        runtime and ASP.NET Core packs exist.
 
 3. **12.0 line decision**
-   - `feature/openharmony` is 12.0.0-alpha; `release/ohos-11.0.1` is the
-     product line. No OpenHarmony 12.0 runtime pack, SDK 12, or workload 12
-     exists yet.
-   - Decision for now: keep 11.0.x as the shipped line; use the feature branch
-     only for upstream sync and 12.0 preparation. Start a 12.0 port branch only
-     after runtime-ohos produces 12.0 OpenHarmony packs and the SDK/workload
-     line exists.
+   - Historical 2026-12-07 state: `feature/openharmony` was 12.0.0-alpha;
+     `release/ohos-11.0.1` was the product line and no 12.0 runtime/SDK/workload
+     existed yet.
+   - **2026-12-22 update:** 12.0 dev/prerelease runtime feed, SDK standard product
+     build, workload 12.0.100 packs (`12.0.0-dev`) and 12.0 aspnetcore shared
+     framework/bundled tools/PackageConsumer E2E now exist and pass. The shipped
+     product line is still 11.0.x until official 12.0 assets are published and the
+     SDK/workload pin flips; official 12.0 R2R overlay/ELF signing/publication and
+     final 12.0 device gates (`hello-web` JIT+AOT, SignalR) remain pending. Do not
+     treat dev/prerelease feed artifacts as GA or mix 11.0/12.0 packs.
 
 ### P1 — reproducibility and tests
 
@@ -264,8 +284,12 @@ automation**, not another product source port.
      device suite as the only evidence for a web-server release.
 
 7. **NativeAOT**
-   - Repo-side `NativeAotSupported=false` remains (tools/E2E harnesses only).
-     User `PublishAot` uses the runtime ILCompiler pack and is unaffected.
+   - **2026-12-22:** active `feature/openharmony` has removed the repo-side
+     `NativeAotSupported=false` override and the vendored Arcade OpenHarmony deny
+     entry; `NativeAotSupported=true` for OpenHarmony and the gate-guard workflow
+     passes. Frozen `release/ohos-11.0.2` still keeps the old override and waits
+     for the 11.0.2 backport after official packs (expected 2027-01-12). User
+     `PublishAot` uses the runtime ILCompiler pack.
    - `hello-web` has an AOT publish mode (`run-device.sh --mode aot`) and
      accepts `AOT_PACKS_FEED`. Fetch the packs first:
      `sh sdk-ohos/eng/ohos-install/fetch-nativeaot-packs.sh /tmp/ohos-aot-feed`
@@ -291,15 +315,16 @@ automation**, not another product source port.
      HTTP/3 must carry it; otherwise HTTP/1.1 + HTTP/2 remain the defaults.
 
 9. **ICU / globalization**
-   - The device has no system ICU. `Microsoft.OpenHarmony.Sdk`'s
-     `libopenharmonyhost.so` probes `libicuuc.so`, sets
-     `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` when absent, and honors
-     `DOTNET_OHOS_ICU=0|1`.
-   - `hello-web` sets `InvariantGlobalization=true` and `/diagnostics` reports
-     `"invariant":true`, `"culture":""`.
-   - Localized web apps need ICU shipped in a future runtime line; until then,
-     document invariant mode. The SDK CLI also sets invariant for child
-     processes; a direct apphost launch needs the same env/switch.
+   - **2026-12-22:** runtime ICU loader (`#139493`) + workload ICU asset staging
+     (API 11–22 -> ICU 72.1 / `OpenHarmony-v6.0.0.1-Release`; API >=23 -> ICU 74.2 /
+     `OpenHarmony-v6.1-Release`) + TZDIR bundle (`OpenHarmonyTzDataDir` -> `tzdata.zip` ->
+     `filesDir/tzdata` + `TZDIR`) are implemented and validated on API26 real device and
+     API20/23/26 containers (API22 ICU 72.1 `cultures=819` also passed). The old
+     invariant-only fallback is historical; `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`
+     remains an explicit opt-out and the missing-ICU fallback.
+   - `hello-web` examples that set `InvariantGlobalization=true` intentionally opt out;
+     localized web apps use the workload ICU assets/wrapper. SDK CLI `dotnet-ohos` wrapper
+     selects the API band's ICU data automatically.
 
 ### P2 — scope and cleanup
 
@@ -311,12 +336,10 @@ automation**, not another product source port.
       future run.
 
 11. **Docs**
-    - `AGENTS.md` must reflect 11.0.1 GA/12.0-alpha, the upstreamed PR, the real
-      build recipe, and the known limitations.
-    - `ohos-workload/docs/openharmony-hap-packaging.md` still says apps hosting
-      ASP.NET Core "wait for the runtime pack"; the pack is shipped and staged.
-    - `ohos-workload/packs/.../OpenHarmony.PlatformItems.targets` comments still
-      describe the old RC1 pin.
+    - **2026-12-22:** `AGENTS.md` and `docs/ohos-runtime-pack.md` updated to current
+      status (native AOT gate removed, ICU/TZDIR, HTTP/3 via app-local `libmsquic`, 11.0.2/12.0
+      state); `2026-08-18-ohos-cross-compile.md` marked historical/superseded. Keep the workload
+      packaging comments in sync when the workload pack versions move.
 
 12. **Performance / distribution**
     - R2R overlay has no ASP.NET Core PGO mibc (the full-build script says "no
@@ -361,13 +384,17 @@ sh ../sdk-ohos/eng/ohos-install/build/build-ohos-all.sh --stage-only 3
 
 - [x] `hello-web` HAP passes on a device for JIT and AOT with a trusted profile.
 - [ ] 11.0.2 (or current servicing) release assets + workload pin updated.
+      Blocked on official 11.0.2 packs (expected 2027-01-12); frozen branch untouched.
 - [ ] `ohos-aspnetcore-build.yml` produces a pack on a runner with the toolchain.
+      Downstream standard build/package evidence exists (`sdk-ohos` run `50494228448` and
+      aspnetcore downstream runs), but no successful run of this manual workflow itself was
+      recorded as of 2026-12-22 — dispatch on a Linux runner before claiming closure.
 - [x] At least Kestrel + one MVC app + SignalR WebSocket run on device; Razor
       views and a Blazor Server component/negotiate smoke also pass.
 - [x] HTTP/3 and ICU decisions recorded in user-facing docs.
 - [x] Auth/DataProtection device gate: cookie login/authorization and a
       DataProtection key round-trip that survives an app restart.
-- [ ] `AGENTS.md`, packaging docs, and the old cross-compile plan point to this
+- [x] `AGENTS.md`, packaging docs, and the old cross-compile plan point to this
       document.
 
 ## 6. Device Kestrel root cause and fix (2026-12-07)
@@ -474,6 +501,16 @@ serializer) and resolves `appDir` from `OHOS_HOST_APP_CONTEXT` because AOT's
 
 ### Remaining work
 
-- 11.0.2 servicing and the workload pin (section 3, P0 item 2).
-- CI gate that produces the pack on a Linux runner.
-- Auth/DataProtection device coverage (not part of this round).
+- **2026-12-22 updated list (supersedes the 2026-12-08 list above):**
+  - 11.0.2 servicing + workload pin, blocked on official 11.0.2 packs (expected 2027-01-12);
+  - official 12.0 runtime/SDK/workload assets, shipping R2R overlay/ELF signing/publication,
+    final 12.0 `hello-web` JIT+AOT and SignalR device gates, and the 12.0 platform TFM/KFR
+    decision/docs switch when 12.0 becomes the product line;
+  - `ohos-aspnetcore-build.yml` manual workflow run evidence (downstream standard pipeline is
+    green, workflow itself has no recorded successful run);
+  - reconcile historical createdump success (2026-12-08) with current sandbox ptrace/createdump
+    limitations and update docs once revalidated;
+  - optional x64 pack, HTTP/3 runtime-pack distribution decision (currently app-local
+    `libmsquic`), optional ASP.NET Core PGO mibc.
+  - Auth/DataProtection device coverage was completed in the 2026-12-08 round per the status
+    table above; not remaining.
