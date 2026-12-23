@@ -2,9 +2,12 @@
 
 **Date:** 2026-12-07
 **Updated:** 2026-12-23 (JIT app-internal `createdump` revalidated on the current API 26 image
-by CI device run `51343797080`; external attach/SOS/ptrace and EventPipe remain unsupported or
-unverified; 11.0.2 still waits official packs expected 2027-01-12; 12.0 dev chain is green but
-official 12.0 assets/R2R/sign/publish and final device gates are still pending)
+by CI device run `51343797080`; follow-up CI probe run `51351989683` recorded host CLI crash-time
+minidump and diagnostics-IPC/EventPipe failures, and run `51355806403` passed the AOT negative
+control (AOT HAP contains no `createdump`/`libcoreclr`/`libmscordaccore`; `DiagClient` reported
+`createdump missing` without crash); 11.0.2
+still waits official packs expected 2027-01-12; 12.0 dev chain is green but official 12.0
+assets/R2R/sign/publish and final device gates are still pending)
 **Branch audited:** `feature/openharmony` @ `c59101770f` (upstream main merge, 2026-11-19)
 **Product line:** `release/ohos-11.0.1` @ `8fe9879866` (ASP.NET Core 11.0.1 servicing)
 **Scope:** what is already done, what remains, and the reproducible build/test/release steps.
@@ -27,8 +30,12 @@ its build flags and RID names are superseded by this document.
 > R2R/sign/publish, final 12.0 `hello-web` JIT+AOT/SignalR gates, and docs/checklist sync remain
 > open. JIT app-internal `createdump -f` was revalidated on the current API 26 image by CI device
 > run `51343797080` (2,049,306,624-byte minidump, `Dump successfully written`, `DUMP` header);
-> external attach/SOS/ptrace, crash-time minidump and EventPipe remain unsupported/unverified, and
-> AOT cannot dump.
+> follow-up CI runs `51351989683` and `51355806403` confirmed the boundaries (host CLI
+> crash-time minidump `Permission denied` on `/proc/<pid>/mem`, external attach/EventPipe
+> `ServerNotAvailableException`, AOT negative control passed: AOT HAP contains no
+> `createdump`/`libcoreclr`/`libmscordaccore` and `DiagClient` reported `createdump missing`
+> without crash). External attach/SOS/ptrace, HAP crash-time minidump and
+> EventPipe remain unsupported/unverified, and AOT cannot dump.
 
 ## 1. Bottom line
 
@@ -511,6 +518,20 @@ the downloaded minidump matched the declared length (`2049306624 of 2049306624`)
 finished `hello-web jit device round PASS`. This verifies the scoped app-internal JIT path; it
 does not enable external attach/SOS/ptrace, crash-time minidumps, or AOT dumps.
 
+Follow-up CI probe run `51351989683` on 2026-12-23 (`probe_diagnostics=true`) and run
+`51355806403` (`mode=aot`, `diag_status=true`) recorded the remaining boundaries:
+- Host CLI crash-time minidump (`DOTNET_DbgEnableMiniDump=1`, type 4): `Environment.FailFast`
+  and SIGSEGV both failed in `createdump` with `open(/proc/<pid>/mem) FAILED Permission denied
+  (13)` and produced no dump. HAP-sandbox crash-time dump remains unverified because `aa start`
+  cannot inject environment variables.
+- External attach and EventPipe via `Microsoft.Diagnostics.NETCore.Client` failed with
+  `ServerNotAvailableException` (no reachable `dotnet-diagnostic-*` diagnostics IPC socket)
+  with both a custom writable `TMPDIR` and default `/tmp`; `dotnet-dump`/`dotnet-stack`/
+  `dotnet-sos` are not installed on the host.
+- AOT negative control (run `51355806403`): **PASS.** The fresh AOT HAP payload contains `libs/arm64-v8a/libhello-web.so` (plus host/`libmsquic`/`libc++_shared` and payload metadata) and no `createdump`/`libcoreclr`/`libmscordaccore`; it was built invariant (`-p:InvariantGlobalization=true`) to isolate the negative control from the 11.0.1 runner workload's ICU setup. With `--diag-status`, health/HTTP3/WebSocket checks passed, `DiagClient` reported `{"type":"dump","status":"createdump missing","exists":false}`, and the device round ended `AOT negative control: createdump unavailable without crash` / `hello-web aot device round PASS`.
+- External glibc runner procedure (`docs/ohos-glibc-runner-setup.md`) remains the documented
+  fallback for attach/dump workflows.
+
 ### Remaining work
 
 - **2026-12-22 updated list (supersedes the 2026-12-08 list above):**
@@ -521,8 +542,10 @@ does not enable external attach/SOS/ptrace, crash-time minidumps, or AOT dumps.
   - `ohos-aspnetcore-build.yml` manual workflow run evidence (downstream standard pipeline is
     green, workflow itself has no recorded successful run);
   - createdump reconciliation is complete for the scoped JIT app-internal path (2026-12-23 CI
-    run `51343797080`); external attach/SOS/ptrace, crash-time minidump and EventPipe remain
-    unsupported/unverified per the runtime diagnostics support matrix;
+    run `51343797080`); host CLI probes (run `51351989683`) recorded crash-time minidump
+    permission failure and diagnostics-IPC/EventPipe `ServerNotAvailableException`, with AOT
+    negative control passed in run `51355806403` (AOT HAP contains no `createdump`/`libcoreclr`/`libmscordaccore`; `DiagClient` reported `createdump missing` without crash); external attach/SOS/ptrace, HAP crash-time minidump and
+    EventPipe remain unsupported/unverified per the runtime diagnostics support matrix;
   - optional x64 pack, HTTP/3 runtime-pack distribution decision (currently app-local
     `libmsquic`), optional ASP.NET Core PGO mibc.
   - Auth/DataProtection device coverage was completed in the 2026-12-08 round per the status

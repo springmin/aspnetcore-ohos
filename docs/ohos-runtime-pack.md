@@ -98,10 +98,16 @@ pack and do not need the tarball.
   post-official-packs backport.
 - **Diagnostics/createdump.** JIT app-internal `createdump -f` is verified on the current
   API 26 image (2026-12-23 CI device run `51343797080`, HAD-W32, bundle `demo.example.com`:
-  2,049,306,624-byte minidump, `Dump successfully written`, `DUMP` header). External
-  attach/SOS/ptrace, crash-time minidump and EventPipe remain unsupported or unverified per
-  the runtime support matrix; AOT has no CoreCLR/DAC and cannot dump. Keep the external glibc
-  runner + hilog logs as the fallback for attach/debugger workflows.
+  2,049,306,624-byte minidump, `Dump successfully written`, `DUMP` header). Follow-up
+  2026-12-23 CI runs `51351989683` (host CLI probes) and `51355806403` (AOT negative control)
+  recorded the boundaries: host CLI crash-time minidump failed with
+  `open(/proc/<pid>/mem) FAILED Permission denied (13)` and external attach/EventPipe failed with
+  `ServerNotAvailableException` (no reachable diagnostics IPC socket); AOT negative control
+  passed (AOT HAP contains no `createdump`/`libcoreclr`/`libmscordaccore`; `DiagClient` reported
+  `createdump missing` without crash). External attach/SOS/ptrace, HAP crash-time minidump and EventPipe
+  remain unsupported or unverified per the runtime support matrix; AOT has no CoreCLR/DAC and
+  cannot dump. Keep the external glibc runner + hilog logs as the fallback for attach/debugger
+  workflows.
 - **11.0.2 / 12.0 release status.** 11.0.2 waits official 11.0.2 packs (expected 2027-01-12);
   12.0 dev/pre-release shared framework/tools/PackageConsumer validation passed via the
   standard pipeline, but official 12.0 assets, shipping signing/publication, final device
