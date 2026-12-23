@@ -96,9 +96,12 @@ pack and do not need the tarball.
   active `feature/openharmony` has removed the repo-side `NativeAotSupported=false`/Arcade
   deny override and the gate-guard passes. Frozen 11.0.2 branches keep the override until the
   post-official-packs backport.
-- **Diagnostics/createdump.** The historical 2026-12-08 createdump success record must be
-  revalidated against current device sandbox ptrace/createdump limitations; do not promise
-  on-device dumps until that reconciliation is recorded.
+- **Diagnostics/createdump.** JIT app-internal `createdump -f` is verified on the current
+  API 26 image (2026-12-23 CI device run `51343797080`, HAD-W32, bundle `demo.example.com`:
+  2,049,306,624-byte minidump, `Dump successfully written`, `DUMP` header). External
+  attach/SOS/ptrace, crash-time minidump and EventPipe remain unsupported or unverified per
+  the runtime support matrix; AOT has no CoreCLR/DAC and cannot dump. Keep the external glibc
+  runner + hilog logs as the fallback for attach/debugger workflows.
 - **11.0.2 / 12.0 release status.** 11.0.2 waits official 11.0.2 packs (expected 2027-01-12);
   12.0 dev/pre-release shared framework/tools/PackageConsumer validation passed via the
   standard pipeline, but official 12.0 assets, shipping signing/publication, final device

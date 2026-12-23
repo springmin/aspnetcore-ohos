@@ -1,10 +1,10 @@
 # OpenHarmony ASP.NET Core port — completion status and runbook
 
 **Date:** 2026-12-07
-**Updated:** 2026-12-22 (stale statements about `NativeAotSupported=false`, invariant-only
-globalization, HTTP/3, and 12.0 availability reconciled below; 11.0.2 still waits official
-packs expected 2027-01-12; 12.0 dev chain is green but official 12.0 assets/R2R/sign/publish and
-final device gates are still pending)
+**Updated:** 2026-12-23 (JIT app-internal `createdump` revalidated on the current API 26 image
+by CI device run `51343797080`; external attach/SOS/ptrace and EventPipe remain unsupported or
+unverified; 11.0.2 still waits official packs expected 2027-01-12; 12.0 dev chain is green but
+official 12.0 assets/R2R/sign/publish and final device gates are still pending)
 **Branch audited:** `feature/openharmony` @ `c59101770f` (upstream main merge, 2026-11-19)
 **Product line:** `release/ohos-11.0.1` @ `8fe9879866` (ASP.NET Core 11.0.1 servicing)
 **Scope:** what is already done, what remains, and the reproducible build/test/release steps.
@@ -25,9 +25,10 @@ its build flags and RID names are superseded by this document.
 > `ce5187c5a856c575c7cba46e80596113b33d584c6d38057a3001f3ba03e370b6`, 4,650 entries, OpenSSL
 > 3.5.10 shared crypto shim); official 12.0 runtime/SDK/workload assets, shipping
 > R2R/sign/publish, final 12.0 `hello-web` JIT+AOT/SignalR gates, and docs/checklist sync remain
-> open. The comment in §7 claiming createdump is always available conflicts with the current
-> runtime platform-limitation record (sandbox ptrace/createdump); revalidate before relying on
-> it.
+> open. JIT app-internal `createdump -f` was revalidated on the current API 26 image by CI device
+> run `51343797080` (2,049,306,624-byte minidump, `Dump successfully written`, `DUMP` header);
+> external attach/SOS/ptrace, crash-time minidump and EventPipe remain unsupported/unverified, and
+> AOT cannot dump.
 
 ## 1. Bottom line
 
@@ -73,7 +74,7 @@ automation**, not another product source port.
 | Host smoke | `ohos-workload/test/hello-web` published as a HAP (`net11.0-openharmony26.0`, ASP.NET Core 11.0.1); direct Kestrel run returns `HTTP/1.1 200 OK`, MVC `/api/ping` and WebSocket `/ws` echo |
 | Device JIT | 2026-12-08, HAD-W32, bundle `demo.example.com`, Huawei auto-signing: `/`, `/health`, `/api/ping`, `/razor` Razor view, `/blazor/render` component, `/hub` SignalR WebSocket invocation, `/blazor` negotiate, `/ws`, h2c `:5081`, HTTPS+HTTP/2+HTTP/3 `:5443`, and `quic:true`/`http3:true` all pass (HTTP/3 via `curl --http3-only` → `http_version=3`) |
 | Device AOT | 2026-12-08, same device: minimal API `/`, `/health`, `/ws`, h2c `:5081`, HTTPS+HTTP/2+HTTP/3 `:5443`, `quic:true`/`http3:true`; app links static OpenSSL and `readelf -d` lists only `libc.so` |
-| createdump | 2026-12-08, same device: `run-device.sh --mode jit --dump` streamed a 2,044,538,880-byte minidump of the app process over the DiagClient TCP channel; AOT is excluded (NativeAOT has no CoreCLR/DAC) |
+| createdump | 2026-12-08 and revalidated 2026-12-23 CI device run `51343797080` (HAD-W32, current API 26, bundle `demo.example.com`, `mode=jit`, `dump=true`): `createdump` wrote a 2,049,306,624-byte minidump (`Dump successfully written`, `DUMP` header, exit=0) streamed over DiagClient; workflow ended `hello-web jit device round PASS`. Scoped to app-internal JIT; AOT is excluded (NativeAOT has no CoreCLR/DAC) and external attach/SOS/ptrace remains unsupported |
 | SignalR security | `ohos-signalr-verify.yml`; CVE-2026-109481 / #70452 backport; identity-binding hardening `7f76fd3b4a` |
 
 ## 3. What remains
@@ -502,6 +503,14 @@ the received file. AOT is rejected: NativeAOT has no CoreCLR/DAC and its HAP doe
 serializer) and resolves `appDir` from `OHOS_HOST_APP_CONTEXT` because AOT's
 `AppContext.BaseDirectory` is `/system/bin`.
 
+Revalidated on the current API 26 image by CI device workflow run `51343797080` on 2026-12-23:
+with `mode=jit`, `dump=true`, `device=127.0.0.1:44041`, and bundle `demo.example.com`, the
+workflow passed Kestrel health/HTTP/3/MVC/Razor/Blazor/SignalR checks, then `createdump`
+reported `Dump successfully written` and produced 2,049,306,624 bytes with a `DUMP` header;
+the downloaded minidump matched the declared length (`2049306624 of 2049306624`) and the run
+finished `hello-web jit device round PASS`. This verifies the scoped app-internal JIT path; it
+does not enable external attach/SOS/ptrace, crash-time minidumps, or AOT dumps.
+
 ### Remaining work
 
 - **2026-12-22 updated list (supersedes the 2026-12-08 list above):**
@@ -511,8 +520,9 @@ serializer) and resolves `appDir` from `OHOS_HOST_APP_CONTEXT` because AOT's
     decision/docs switch when 12.0 becomes the product line;
   - `ohos-aspnetcore-build.yml` manual workflow run evidence (downstream standard pipeline is
     green, workflow itself has no recorded successful run);
-  - reconcile historical createdump success (2026-12-08) with current sandbox ptrace/createdump
-    limitations and update docs once revalidated;
+  - createdump reconciliation is complete for the scoped JIT app-internal path (2026-12-23 CI
+    run `51343797080`); external attach/SOS/ptrace, crash-time minidump and EventPipe remain
+    unsupported/unverified per the runtime diagnostics support matrix;
   - optional x64 pack, HTTP/3 runtime-pack distribution decision (currently app-local
     `libmsquic`), optional ASP.NET Core PGO mibc.
   - Auth/DataProtection device coverage was completed in the 2026-12-08 round per the status
