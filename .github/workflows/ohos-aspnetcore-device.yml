@@ -50,6 +50,14 @@ on:
         description: "Run the JIT createdump diagnostic gate (--dump)"
         type: boolean
         default: false
+      diag_status:
+        description: "Run the AOT createdump negative control (--diag-status)"
+        type: boolean
+        default: false
+      probe_diagnostics:
+        description: "Run host CLI diagnostics probes (crash-time minidump, attach, EventPipe)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -69,6 +77,17 @@ jobs:
           set -eux
           rm -rf "$GITHUB_WORKSPACE/ohos-workload"
           git clone --no-hardlinks --local "$WORKLOAD_SOURCE" "$GITHUB_WORKSPACE/ohos-workload"
+
+      - name: Run host CLI diagnostics probes
+        if: ${{ inputs.probe_diagnostics }}
+        env:
+          DOTNET_ROOT: ${{ inputs.dotnet_root }}
+          DOTNET: ${{ inputs.dotnet_root }}/dotnet
+        run: |
+          set -euo pipefail
+          sh ohos-workload/test/diagnostics-probe/run-diagnostics-probes.sh "$RUNNER_TEMP/diagnostics-probes"
+          count="$(grep -c '^PROBE_RESULT ' "$RUNNER_TEMP/diagnostics-probes/summary.txt" || true)"
+          [ "$count" -eq 4 ] || { echo "::error::expected 4 PROBE_RESULT lines, got $count"; exit 1; }
 
       - name: Fetch MsQuic for HTTP/3
         env:
@@ -142,6 +161,7 @@ jobs:
           AOT_PACKS_FEED: ${{ inputs.aot_packs_feed }}
           AOT_STATIC_OPENSSL_DIR: ${{ inputs.aot_static_openssl_dir }}
           DUMP: ${{ inputs.dump }}
+          DIAG_STATUS: ${{ inputs.diag_status }}
           BUNDLE: demo.example.com
           SHELL_ABC: ${{ github.workspace }}/ohos-workload/dist/ets/modules.abc
         run: |
@@ -155,10 +175,14 @@ jobs:
           if [ "$DUMP" = "true" ]; then
             dump_arg="--dump"
           fi
+          diag_arg=""
+          if [ "$DIAG_STATUS" = "true" ]; then
+            diag_arg="--diag-status"
+          fi
           sh ohos-workload/test/hello-web/run-device.sh \
             --mode "${{ inputs.mode }}" \
             --device "${DEVICE}" \
-            --expect-quic $dump_arg
+            --expect-quic $dump_arg $diag_arg
 
       # No actions/upload-artifact here: its bundled node is a glibc build
       # that cannot execute on the OpenHarmony host. The step output and the
